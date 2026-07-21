@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Markdown Editor</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0d1117; height: 100vh; display: flex; flex-direction: column; }
+        .toolbar { background: #161b22; border-bottom: 1px solid #30363d; padding: 8px 16px; display: flex; align-items: center; gap: 8px; }
+        .toolbar h1 { color: #fff; font-size: 16px; margin-right: 20px; }
+        .toolbar button { background: #21262d; border: 1px solid #30363d; color: #c9d1d9; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .toolbar button:hover { background: #30363d; }
+        .toolbar .separator { width: 1px; height: 24px; background: #30363d; }
+        .editor-container { flex: 1; display: flex; overflow: hidden; }
+        .editor-pane, .preview-pane { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .pane-header { background: #161b22; padding: 8px 16px; color: #8b949e; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid #30363d; }
+        #editor { flex: 1; background: #0d1117; color: #c9d1d9; border: none; padding: 16px; font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 14px; line-height: 1.6; resize: none; outline: none; tab-size: 4; }
+        #preview { flex: 1; background: #fff; color: #24292e; padding: 20px; overflow-y: auto; }
+        .divider { width: 4px; background: #30363d; cursor: col-resize; }
+        .divider:hover { background: #58a6ff; }
+        #preview h1, #preview h2, #preview h3 { color: #1f2328; border-bottom: 1px solid #d0d7de; padding-bottom: 8px; margin: 16px 0 12px; }
+        #preview p { margin: 8px 0; line-height: 1.6; }
+        #preview code { background: #f6f8fa; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+        #preview pre { background: #f6f8fa; padding: 16px; border-radius: 6px; overflow-x: auto; }
+        #preview pre code { background: none; padding: 0; }
+        #preview blockquote { border-left: 4px solid #d0d7de; padding-left: 16px; color: #656d76; margin: 12px 0; }
+        #preview table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+        #preview th, #preview td { border: 1px solid #d0d7de; padding: 8px 12px; text-align: left; }
+        #preview th { background: #f6f8fa; }
+        #preview img { max-width: 100%; border-radius: 6px; }
+        #preview a { color: #0969da; }
+        #preview ul, #preview ol { padding-left: 24px; }
+        #preview li { margin: 4px 0; }
+        .word-count { color: #8b949e; font-size: 12px; margin-left: auto; }
+        @media (max-width: 768px) { .editor-container { flex-direction: column; } .divider { width: auto; height: 4px; cursor: row-resize; } }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <h1><i class="bi bi-markdown"></i> Markdown Editor</h1>
+        <button onclick="insert('**', '**')" title="Kalın"><b>B</b></button>
+        <button onclick="insert('*', '*')" title="İtalik"><i>I</i></button>
+        <button onclick="insert('~~', '~~')" title="Üstü Çizili"><s>S</s></button>
+        <button onclick="insert('`', '`')" title="Kod"><i class="bi bi-code"></i></button>
+        <div class="separator"></div>
+        <button onclick="insertLine('# ')" title="Başlık 1">H1</button>
+        <button onclick="insertLine('## ')" title="Başlık 2">H2</button>
+        <button onclick="insertLine('### ')" title="Başlık 3">H3</button>
+        <div class="separator"></div>
+        <button onclick="insertLine('- ')" title="Madde İşareti"><i class="bi bi-list-ul"></i></button>
+        <button onclick="insertLine('1. ')" title="Numaralı Liste"><i class="bi bi-list-ol"></i></button>
+        <button onclick="insertLine('> ')" title="Alıntı"><i class="bi bi-quote"></i></button>
+        <button onclick="insertLine('```\\n')" title="Kod Bloğu"><i class="bi bi-file-code"></i></button>
+        <button onclick="insert('[', '](url)')" title="Bağlantı"><i class="bi bi-link"></i></button>
+        <button onclick="insert('![alt](', ')')" title="Resim"><i class="bi bi-image"></i></button>
+        <div class="separator"></div>
+        <button onclick="insertLine('| Kolon 1 | Kolon 2 |\\n|--------|--------|\\n| Veri 1 | Veri 2 |')" title="Tablo"><i class="bi bi-table"></i></button>
+        <button onclick="insertLine('---\\n')" title="Yatay Çizgi"><i class="bi bi-dash"></i></button>
+        <div class="separator"></div>
+        <button onclick="downloadMarkdown()" title="İndir"><i class="bi bi-download"></i></button>
+        <button onclick="copyHTML()" title="HTML Kopyala"><i class="bi bi-clipboard"></i></button>
+        <span class="word-count" id="wordCount">0 kelime</span>
+    </div>
+    <div class="editor-container">
+        <div class="editor-pane">
+            <div class="pane-header">Markdown</div>
+            <textarea id="editor" placeholder="Markdown yazın..." spellcheck="false"># Merhaba Dünya
+
+Bu bir **Markdown Editor** örneğidir.
+
+## Özellikler
+
+- Gerçek zamanlı önizleme
+- **Kalın** ve *italik* metin
+- `kod` blokları
+- Bağlantılar ve resimler
+
+### Kod Örneği
+
+```javascript
+function hello() {
+    console.log("Merhaba Markdown!");
+}
+```
+
+> Bu bir alıntıdır.
+
+| Özellik | Durum |
+|---------|-------|
+| Düzenleme | ✅ |
+| Önizleme | ✅ |
+| Dışa Aktarma | ✅ |
+
+---
+
+[GitHub](https://github.com) adresini ziyaret edin.</textarea>
+        </div>
+        <div class="divider" id="divider"></div>
+        <div class="preview-pane">
+            <div class="pane-header">Önizleme</div>
+            <div id="preview"></div>
+        </div>
+    </div>
+
+    <script>
+    const editor = document.getElementById('editor');
+    const preview = document.getElementById('preview');
+    const wordCount = document.getElementById('wordCount');
+
+    // Markdown'ı HTML'e çevir
+    function render() {
+        preview.innerHTML = marked.parse(editor.value);
+        updateWordCount();
+    }
+
+    // Kelime sayacı
+    function updateWordCount() {
+        const text = editor.value.trim();
+        const words = text ? text.split(/\s+/).length : 0;
+        const chars = text.length;
+        wordCount.textContent = `${words} kelime, ${chars} karakter`;
+    }
+
+    // Toolbar işlemleri
+    function insert(before, after) {
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        const selected = editor.value.substring(start, end);
+        editor.value = editor.value.substring(0, start) + before + selected + after + editor.value.substring(end);
+        editor.focus();
+        render();
+    }
+
+    function insertLine(prefix) {
+        const start = editor.selectionStart;
+        const lineStart = editor.value.lastIndexOf('\n', start - 1) + 1;
+        editor.value = editor.value.substring(0, lineStart) + prefix + editor.value.substring(lineStart);
+        editor.focus();
+        render();
+    }
+
+    // Markdown indir
+    function downloadMarkdown() {
+        const blob = new Blob([editor.value], { type: 'text/markdown' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'document.md';
+        a.click();
+    }
+
+    // HTML kopyala
+    function copyHTML() {
+        navigator.clipboard.writeText(preview.innerHTML).then(() => {
+            alert('HTML kopyalandı!');
+        });
+    }
+
+    // Event listeners
+    editor.addEventListener('input', render);
+    editor.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            const start = editor.selectionStart;
+            editor.value = editor.value.substring(0, start) + '    ' + editor.value.substring(editor.selectionEnd);
+            editor.selectionStart = editor.selectionEnd = start + 4;
+            render();
+        }
+    });
+
+    // Başlangıç
+    render();
+    </script>
+</body>
+</html>
